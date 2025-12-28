@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Calendario Turnos 2025 Visual</title>
+<style>
+body { font-family: Arial; background:#f0f2f5; padding:20px; }
+textarea { width:100%; font-size:14px; }
+button { padding:6px 12px; font-size:14px; margin-top:10px; }
+
+table { width:100%; border-collapse: collapse; margin-top:20px; table-layout: fixed; }
+th, td {
+    border:1px solid #ccc;
+    width:14.28%;
+    height:auto;
+    vertical-align: top;
+    text-align:center;
+    padding:2px;
+    font-size:11px;
+    line-height:1.2em;
+    white-space: normal;
+}
+th { background:#222; color:white; }
+
+.ord { background:#e8f5e9; }
+.noc { background:#e3f2fd; }
+.dom { background:#fff3e0; }
+.domnoc { background:#fdecea; }
+.desc { background:#eeeeee; color:#888; }
+
+.dia { font-weight:bold; font-size:12px; }
+.monto { font-size:11px; }
+
+.total { margin-top:15px; font-size:13px; background:#fff; padding:10px; border-radius:6px; }
+</style>
+</head>
+<body>
+
+<h2>🗓 Calendario Visual de Turnos – Colombia 2025</h2>
+
+<textarea id="entrada" rows="6">
+LU MA MI JU VI SA DO LU MA MI JU VI SA DO LU MA MI JU VI SA DO LU MA MI JU VI SA DO LU MA MI
+1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31
+T29 T29 T29 T29 T29 D D T29 T29 T29 T29 T29 D D T33 T33 T33 T33 T32 T23 D T32 T32 D T29 T29 T29 D T29 T29 D
+</textarea>
+
+<button onclick="calcular()">Generar calendario</button>
+
+<div id="resultado"></div>
+
+<script>
+const SALARIO_BASE = 2080000;
+const VALOR_HORA = SALARIO_BASE / 240;
+
+const turnos = {
+  T23: { horas: 8, noct: 0, inicio:"08:00", fin:"16:00" },
+  T29: { horas: 8, noct: 6, inicio:"22:00", fin:"06:00" },
+  T32: { horas: 8, noct: 0, inicio:"09:00", fin:"17:00" },
+  T33: { horas: 7, noct: 0, inicio:"07:00", fin:"14:00" },
+  D:   { horas: 0, noct: 0, inicio:"", fin:"" }
+};
+
+const diasOrden = ["LU","MA","MI","JU","VI","SA","DO"];
+
+function k(valor) { return valor ? Math.round(valor/1000)+"k" : ""; }
+
+function calcular() {
+  const l = document.getElementById("entrada").value.trim().split("\n");
+  const diasSemana = l[0].split(/\s+/);
+  const diasMes = l[1].split(/\s+/);
+  const turnosMes = l[2].split(/\s+/);
+
+  let totalRecargos = 0, totalBase = 0;
+  let horasOrdinarias = 0, horasNocturnas = 0, horasDominicales = 0;
+  let recNoct = 0, recDom = 0;
+
+  // Para estadísticas semanales
+  let semana = 1;
+  let statsSemana = [];
+  let semanaHoras = 0, semanaOrd = 0, semanaNoc = 0, semanaDom = 0, semanaRecN = 0, semanaRecD = 0;
+
+  let html = `<table><tr>`;
+  diasOrden.forEach(d => html += `<th>${d}</th>`);
+  html += `</tr><tr>`;
+
+  let col = 0;
+
+  diasMes.forEach((dia, i) => {
+    const diaSem = diasSemana[i];
+    const turno = turnos[turnosMes[i]];
+
+    while (diasOrden[col] !== diaSem) {
+      html += `<td></td>`;
+      col = (col + 1) % 7;
+    }
+
+    let clase = "ord";
+    let base = 0, rn=0, rd=0, rdn=0;
+    let emoji="🟢";
+    let horario="";
+
+    if(!turno || turno.horas===0){ clase="desc"; emoji="⚪"; horario=""; }
+    else{
+      base = turno.horas * VALOR_HORA;
+      horasOrdinarias += turno.horas - turno.noct;
+      horario = turno.inicio + "-" + turno.fin;
+
+      if(diaSem==="DO"){
+        rd = (turno.horas-turno.noct)*VALOR_HORA*0.75;
+        rdn = turno.noct*VALOR_HORA*1.10;
+        horasDominicales += turno.horas;
+        horasNocturnas += turno.noct;
+        clase = turno.noct>0 ? "domnoc" : "dom";
+        emoji = turno.noct>0?"🔴":"🟠";
+      }
+      else if(diaSem==="SA" && turno.noct>0){
+        const noctSab = 2;
+        const noctDom = turno.noct-noctSab;
+        rn = noctSab*VALOR_HORA*0.35;
+        rdn = noctDom*VALOR_HORA*1.10;
+        horasNocturnas += noctSab;
+        horasDominicales += noctDom;
+        clase="domnoc";
+        emoji="🔴";
+      }
+      else if(turno.noct>0){
+        rn = turno.noct*VALOR_HORA*0.35;
+        horasNocturnas += turno.noct;
+        clase="noc";
+        emoji="🌙";
+      }
+    }
+
+    totalRecargos += rn + rd + rdn;
+    totalBase += base;
+    recNoct += rn;
+    recDom += rd+rdn;
+
+    // Estadísticas semanales
+    semanaHoras += turno.horas;
+    semanaOrd += turno.horas - turno.noct;
+    semanaNoc += turno.noct;
+    semanaDom += diaSem==="DO"? turno.horas : (diaSem==="SA" && turno.noct>0 ? turno.noct-2 : 0);
+    semanaRecN += rn;
+    semanaRecD += rd+rdn;
+
+    html += `
+      <td class="${clase}">
+        <div class="dia">${emoji} ${dia}</div>
+        <div>${turnosMes[i]}</div>
+        <div>${horario}</div>
+        <div>💵 ${k(base)}</div>
+        <div>${rn? "🌙 "+k(rn):""}</div>
+        <div>${rd? "🟠 "+k(rd):""}</div>
+        <div>${rdn? "🔴 "+k(rdn):""}</div>
+        <div><b>Total ${k(base+rn+rd+rdn)}</b></div>
+      </td>
+    `;
+
+    col = (col+1)%7;
+
+    // Cada domingo o fin de mes → guardar estadísticas semanales
+    if(diaSem==="DO" || i===diasMes.length-1){
+      statsSemana.push({
+        semana: semana,
+        horas: semanaHoras,
+        ord: semanaOrd,
+        noc: semanaNoc,
+        dom: semanaDom,
+        recN: semanaRecN,
+        recD: semanaRecD
+      });
+      semana++;
+      semanaHoras=semanaOrd=semanaNoc=semanaDom=semanaRecN=semanaRecD=0;
+    }
+
+    if(col===0) html += `</tr><tr>`;
+  });
+
+  html += `</tr></table>`;
+
+  // Estadísticas finales
+  html += `
+  <div class="total">
+    💼 <b>Salario base:</b> ${k(SALARIO_BASE)}<br>
+    ➕ <b>Total recargos:</b> ${k(totalRecargos)}<br>
+    💰 <b>TOTAL:</b> ${k(SALARIO_BASE+totalRecargos)}<br><hr>
+    📊 <b>Estadísticas mensuales:</b><br>
+    ⏱ Horas trabajadas: ${horasOrdinarias+horasNocturnas+horasDominicales}h<br>
+    ⏱ Ordinarias: ${horasOrdinarias}h<br>
+    ⏱ Nocturnas: ${horasNocturnas}h<br>
+    ⏱ Dominicales: ${horasDominicales}h<br>
+    💵 Recargo nocturno: ${k(recNoct)}<br>
+    💵 Recargo dominical: ${k(recDom)}<br><hr>
+    📊 <b>Estadísticas por semana:</b><br>
+  `;
+
+  statsSemana.forEach(s=>{
+    html+=`Semana ${s.semana}: ⏱ Total ${s.horas}h, Ordinarias ${s.ord}h, Nocturnas ${s.noc}h, Dominicales ${s.dom}h, 🌙 ${k(s.recN)}, 🔴🟠 ${k(s.recD)}<br>`;
+  });
+
+  html += `</div>`;
+  document.getElementById("resultado").innerHTML = html;
+}
+</script>
+
+</body>
+</html>
